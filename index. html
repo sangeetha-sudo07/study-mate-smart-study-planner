@@ -1,0 +1,577 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StudyMate - Smart Study Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+  <aside class="sidebar">
+    <a class="brand" href="#">
+      <span class="brand-icon">✦</span>
+      <span>study<span class="brand-accent">mate</span>
+        <small>SMART STUDY PLANNER</small>
+      </span>
+    </a>
+
+    <div class="nav-caption">MENU</div>
+    <button class="nav-item active" data-view="dashboard"><span>▦</span> Dashboard</button>
+    <button class="nav-item" data-view="subjects"><span>▤</span> My subjects</button>
+    <button class="nav-item" data-view="planner"><span>◷</span> Study planner</button>
+    <button class="nav-item" data-view="progress"><span>↗</span> Progress</button>
+
+    <div class="side-note">
+      <div class="sparkle">✧</div>
+      <b>Make today count.</b>
+      <p>Small steps every day lead to big achievements.</p>
+    </div>
+
+    <div class="side-profile">
+      <div class="profile-avatar">S</div>
+      <div><b>My Study Space</b><small>Personal workspace</small></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <div class="overline">YOUR PERSONAL LEARNING SPACE</div>
+        <h1 id="welcome">Good day, learner <span>✦</span></h1>
+        <p class="muted">Plan with purpose. Learn with confidence.</p>
+      </div>
+      <div class="top-actions">
+        <span class="date-chip" id="dateToday"></span>
+        <button class="btn btn-primary" id="headerAdd">＋ Add task</button>
+      </div>
+    </header>
+
+    <!-- DASHBOARD -->
+    <section class="view active" id="dashboardView">
+      <div class="section-title">
+        <div>
+          <h2>Your overview</h2>
+          <p class="muted">A little progress adds up to a lot.</p>
+        </div>
+        <span class="live-label"><i></i> YOUR STUDY SNAPSHOT</span>
+      </div>
+
+      <div class="stats">
+        <article class="stat-card purple">
+          <div class="stat-label">Total subjects <span>▤</span></div>
+          <strong id="statSubjects">0</strong>
+          <small>Keep learning organised</small>
+        </article>
+        <article class="stat-card orange">
+          <div class="stat-label">Pending tasks <span>◷</span></div>
+          <strong id="statPending">0</strong>
+          <small>You've got this!</small>
+        </article>
+        <article class="stat-card green">
+          <div class="stat-label">Completed <span>✓</span></div>
+          <strong id="statCompleted">0</strong>
+          <small>Every win matters</small>
+        </article>
+        <article class="stat-card blue">
+          <div class="stat-label">Study progress <span>↗</span></div>
+          <strong id="statProgress">0%</strong>
+          <small>Keep moving forward</small>
+        </article>
+      </div>
+
+      <div class="dashboard-grid">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Today's focus</h3>
+              <p class="muted">Your next tasks, all in one place.</p>
+            </div>
+            <button class="link-btn" data-go="planner">See planner →</button>
+          </div>
+          <div id="todayTasks" class="task-list">
+            <div class="empty">No tasks yet. Add one to get started!</div>
+          </div>
+        </section>
+
+        <section class="panel insight-panel">
+          <div class="panel-head">
+            <div>
+              <span class="feature-tag">✧ SMART INSIGHT</span>
+              <h3>What to study next?</h3>
+            </div>
+          </div>
+          <div class="insight-orb">✦</div>
+          <div id="smartSuggestion" class="suggestion">
+            Add a study task and StudyMate will recommend your next focus.
+          </div>
+          <div class="tip">
+            <b>✎ Tiny study tip</b>
+            <p>Try 25 minutes of focus followed by a 5-minute break.</p>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel subject-preview">
+        <div class="panel-head">
+          <div>
+            <h3>Your subjects</h3>
+            <p class="muted">The topics you're working towards.</p>
+          </div>
+          <button class="link-btn" data-go="subjects">Manage subjects →</button>
+        </div>
+        <div id="dashboardSubjects" class="subject-grid"></div>
+      </section>
+    </section>
+
+    <!-- SUBJECTS -->
+    <section class="view" id="subjectsView">
+      <div class="section-title">
+        <div>
+          <h2>My subjects</h2>
+          <p class="muted">Build your own learning space.</p>
+        </div>
+        <button class="btn btn-primary" id="addSubjectBtn">＋ Add subject</button>
+      </div>
+      <section class="panel">
+        <div id="allSubjects" class="subject-grid"></div>
+      </section>
+    </section>
+
+    <!-- STUDY PLANNER -->
+    <section class="view" id="plannerView">
+      <div class="section-title">
+        <div>
+          <h2>Study planner</h2>
+          <p class="muted">Turn your goals into small, doable tasks.</p>
+        </div>
+        <button class="btn btn-primary" id="plannerAdd">＋ Create task</button>
+      </div>
+
+      <section class="panel">
+        <div class="filter-row">
+          <div>
+            <h3>All study tasks</h3>
+            <p class="muted">Tick a task when you've completed it.</p>
+          </div>
+          <select id="taskFilter">
+            <option value="all">All tasks</option>
+            <option value="pending">Pending</option>
+            <option value="completed">Completed</option>
+          </select>
+        </div>
+        <div id="allTasks" class="task-list"></div>
+      </section>
+    </section>
+
+    <!-- PROGRESS -->
+    <section class="view" id="progressView">
+      <div class="section-title">
+        <div>
+          <h2>Your progress</h2>
+          <p class="muted">Notice your effort. Celebrate your consistency.</p>
+        </div>
+      </div>
+
+      <div class="progress-layout">
+        <section class="panel progress-main">
+          <h3>Overall completion</h3>
+          <div class="progress-ring" id="progressRing">
+            <div>
+              <strong id="ringValue">0%</strong>
+              <small>completed</small>
+            </div>
+          </div>
+          <p class="muted center" id="progressMessage">Your progress journey starts with one task.</p>
+        </section>
+
+        <section class="panel">
+          <h3>Task breakdown</h3>
+          <div class="bar-row">
+            <div><span>Completed</span><b id="barCompletedText">0</b></div>
+            <div class="bar"><i id="barCompleted"></i></div>
+          </div>
+          <div class="bar-row">
+            <div><span>Pending</span><b id="barPendingText">0</b></div>
+            <div class="bar"><i id="barPending"></i></div>
+          </div>
+          <div class="bar-row">
+            <div><span>Subjects</span><b id="barSubjectsText">0</b></div>
+            <div class="bar"><i id="barSubjects"></i></div>
+          </div>
+          <div class="tip">
+            <b>Remember</b>
+            <p>Consistency is more important than studying everything at once.</p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <footer>
+      Made for curious minds <span>♥</span>
+      <small>StudyMate · Plan • Learn • Achieve</small>
+    </footer>
+  </main>
+</div>
+
+<!-- ADD TASK FORM -->
+<div class="modal-backdrop" id="taskModal">
+  <form class="modal" id="taskForm">
+    <button type="button" class="modal-close" data-close="taskModal">×</button>
+    <span class="feature-tag">NEW STUDY GOAL</span>
+    <h2>Add a study task</h2>
+    <p class="muted">Make your next step clear and achievable.</p>
+
+    <label>Task name
+      <input id="taskName" required maxlength="70" placeholder="e.g. Revise linked lists">
+    </label>
+
+    <label>Subject
+      <select id="taskSubject" required>
+        <option value="">Choose a subject</option>
+      </select>
+    </label>
+
+    <div class="form-row">
+      <label>Priority
+        <select id="taskPriority">
+          <option value="High">High</option>
+          <option value="Medium" selected>Medium</option>
+          <option value="Low">Low</option>
+        </select>
+      </label>
+      <label>Due date
+        <input id="taskDue" type="date" required>
+      </label>
+    </div>
+
+    <label>Study duration (minutes)
+      <input id="taskDuration" type="number" min="5" max="600" value="30">
+    </label>
+
+    <button class="btn btn-primary full" type="submit">Save task ✦</button>
+  </form>
+</div>
+
+<!-- ADD SUBJECT FORM -->
+<div class="modal-backdrop" id="subjectModal">
+  <form class="modal" id="subjectForm">
+    <button type="button" class="modal-close" data-close="subjectModal">×</button>
+    <span class="feature-tag">NEW LEARNING AREA</span>
+    <h2>Add a subject</h2>
+    <p class="muted">Give your subject a place in your plan.</p>
+
+    <label>Subject name
+      <input id="subjectName" required maxlength="40" placeholder="e.g. Data Structures">
+    </label>
+
+    <label>Choose a colour
+      <select id="subjectColor">
+        <option value="violet">Lavender</option>
+        <option value="pink">Pink</option>
+        <option value="blue">Blue</option>
+        <option value="mint">Mint</option>
+        <option value="orange">Peach</option>
+      </select>
+    </label>
+
+    <button class="btn btn-primary full" type="submit">Add subject ✦</button>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StudyMate - Smart Study Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+  <aside class="sidebar">
+    <a class="brand" href="#">
+      <span class="brand-icon">✦</span>
+      <span>study<span class="brand-accent">mate</span>
+        <small>SMART STUDY PLANNER</small>
+      </span>
+    </a>
+
+    <div class="nav-caption">MENU</div>
+    <button class="nav-item active" data-view="dashboard"><span>▦</span> Dashboard</button>
+    <button class="nav-item" data-view="subjects"><span>▤</span> My subjects</button>
+    <button class="nav-item" data-view="planner"><span>◷</span> Study planner</button>
+    <button class="nav-item" data-view="progress"><span>↗</span> Progress</button>
+
+    <div class="side-note">
+      <div class="sparkle">✧</div>
+      <b>Make today count.</b>
+      <p>Small steps every day lead to big achievements.</p>
+    </div>
+
+    <div class="side-profile">
+      <div class="profile-avatar">S</div>
+      <div><b>My Study Space</b><small>Personal workspace</small></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <div class="overline">YOUR PERSONAL LEARNING SPACE</div>
+        <h1 id="welcome">Good day, learner <span>✦</span></h1>
+        <p class="muted">Plan with purpose. Learn with confidence.</p>
+      </div>
+      <div class="top-actions">
+        <span class="date-chip" id="dateToday"></span>
+        <button class="btn btn-primary" id="headerAdd">＋ Add task</button>
+      </div>
+    </header>
+
+    <!-- DASHBOARD -->
+    <section class="view active" id="dashboardView">
+      <div class="section-title">
+        <div>
+          <h2>Your overview</h2>
+          <p class="muted">A little progress adds up to a lot.</p>
+        </div>
+        <span class="live-label"><i></i> YOUR STUDY SNAPSHOT</span>
+      </div>
+
+      <div class="stats">
+        <article class="stat-card purple">
+          <div class="stat-label">Total subjects <span>▤</span></div>
+          <strong id="statSubjects">0</strong>
+          <small>Keep learning organised</small>
+        </article>
+        <article class="stat-card orange">
+          <div class="stat-label">Pending tasks <span>◷</span></div>
+          <strong id="statPending">0</strong>
+          <small>You've got this!</small>
+        </article>
+        <article class="stat-card green">
+          <div class="stat-label">Completed <span>✓</span></div>
+          <strong id="statCompleted">0</strong>
+          <small>Every win matters</small>
+        </article>
+        <article class="stat-card blue">
+          <div class="stat-label">Study progress <span>↗</span></div>
+          <strong id="statProgress">0%</strong>
+          <small>Keep moving forward</small>
+        </article>
+      </div>
+
+      <div class="dashboard-grid">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Today's focus</h3>
+              <p class="muted">Your next tasks, all in one place.</p>
+            </div>
+            <button class="link-btn" data-go="planner">See planner →</button>
+          </div>
+          <div id="todayTasks" class="task-list">
+            <div class="empty">No tasks yet. Add one to get started!</div>
+          </div>
+        </section>
+
+        <section class="panel insight-panel">
+          <div class="panel-head">
+            <div>
+              <span class="feature-tag">✧ SMART INSIGHT</span>
+              <h3>What to study next?</h3>
+            </div>
+          </div>
+          <div class="insight-orb">✦</div>
+          <div id="smartSuggestion" class="suggestion">
+            Add a study task and StudyMate will recommend your next focus.
+          </div>
+          <div class="tip">
+            <b>✎ Tiny study tip</b>
+            <p>Try 25 minutes of focus followed by a 5-minute break.</p>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel subject-preview">
+        <div class="panel-head">
+          <div>
+            <h3>Your subjects</h3>
+            <p class="muted">The topics you're working towards.</p>
+          </div>
+          <button class="link-btn" data-go="subjects">Manage subjects →</button>
+        </div>
+        <div id="dashboardSubjects" class="subject-grid"></div>
+      </section>
+    </section>
+
+    <!-- SUBJECTS -->
+    <section class="view" id="subjectsView">
+      <div class="section-title">
+        <div>
+          <h2>My subjects</h2>
+          <p class="muted">Build your own learning space.</p>
+        </div>
+        <button class="btn btn-primary" id="addSubjectBtn">＋ Add subject</button>
+      </div>
+      <section class="panel">
+        <div id="allSubjects" class="subject-grid"></div>
+      </section>
+    </section>
+
+    <!-- STUDY PLANNER -->
+    <section class="view" id="plannerView">
+      <div class="section-title">
+        <div>
+          <h2>Study planner</h2>
+          <p class="muted">Turn your goals into small, doable tasks.</p>
+        </div>
+        <button class="btn btn-primary" id="plannerAdd">＋ Create task</button>
+      </div>
+
+      <section class="panel">
+        <div class="filter-row">
+          <div>
+            <h3>All study tasks</h3>
+            <p class="muted">Tick a task when you've completed it.</p>
+          </div>
+          <select id="taskFilter">
+            <option value="all">All tasks</option>
+            <option value="pending">Pending</option>
+            <option value="completed">Completed</option>
+          </select>
+        </div>
+        <div id="allTasks" class="task-list"></div>
+      </section>
+    </section>
+
+    <!-- PROGRESS -->
+    <section class="view" id="progressView">
+      <div class="section-title">
+        <div>
+          <h2>Your progress</h2>
+          <p class="muted">Notice your effort. Celebrate your consistency.</p>
+        </div>
+      </div>
+
+      <div class="progress-layout">
+        <section class="panel progress-main">
+          <h3>Overall completion</h3>
+          <div class="progress-ring" id="progressRing">
+            <div>
+              <strong id="ringValue">0%</strong>
+              <small>completed</small>
+            </div>
+          </div>
+          <p class="muted center" id="progressMessage">Your progress journey starts with one task.</p>
+        </section>
+
+        <section class="panel">
+          <h3>Task breakdown</h3>
+          <div class="bar-row">
+            <div><span>Completed</span><b id="barCompletedText">0</b></div>
+            <div class="bar"><i id="barCompleted"></i></div>
+          </div>
+          <div class="bar-row">
+            <div><span>Pending</span><b id="barPendingText">0</b></div>
+            <div class="bar"><i id="barPending"></i></div>
+          </div>
+          <div class="bar-row">
+            <div><span>Subjects</span><b id="barSubjectsText">0</b></div>
+            <div class="bar"><i id="barSubjects"></i></div>
+          </div>
+          <div class="tip">
+            <b>Remember</b>
+            <p>Consistency is more important than studying everything at once.</p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <footer>
+      Made for curious minds <span>♥</span>
+      <small>StudyMate · Plan • Learn • Achieve</small>
+    </footer>
+  </main>
+</div>
+
+<!-- ADD TASK FORM -->
+<div class="modal-backdrop" id="taskModal">
+  <form class="modal" id="taskForm">
+    <button type="button" class="modal-close" data-close="taskModal">×</button>
+    <span class="feature-tag">NEW STUDY GOAL</span>
+    <h2>Add a study task</h2>
+    <p class="muted">Make your next step clear and achievable.</p>
+
+    <label>Task name
+      <input id="taskName" required maxlength="70" placeholder="e.g. Revise linked lists">
+    </label>
+
+    <label>Subject
+      <select id="taskSubject" required>
+        <option value="">Choose a subject</option>
+      </select>
+    </label>
+
+    <div class="form-row">
+      <label>Priority
+        <select id="taskPriority">
+          <option value="High">High</option>
+          <option value="Medium" selected>Medium</option>
+          <option value="Low">Low</option>
+        </select>
+      </label>
+      <label>Due date
+        <input id="taskDue" type="date" required>
+      </label>
+    </div>
+
+    <label>Study duration (minutes)
+      <input id="taskDuration" type="number" min="5" max="600" value="30">
+    </label>
+
+    <button class="btn btn-primary full" type="submit">Save task ✦</button>
+  </form>
+</div>
+
+<!-- ADD SUBJECT FORM -->
+<div class="modal-backdrop" id="subjectModal">
+  <form class="modal" id="subjectForm">
+    <button type="button" class="modal-close" data-close="subjectModal">×</button>
+    <span class="feature-tag">NEW LEARNING AREA</span>
+    <h2>Add a subject</h2>
+    <p class="muted">Give your subject a place in your plan.</p>
+
+    <label>Subject name
+      <input id="subjectName" required maxlength="40" placeholder="e.g. Data Structures">
+    </label>
+
+    <label>Choose a colour
+      <select id="subjectColor">
+        <option value="violet">Lavender</option>
+        <option value="pink">Pink</option>
+        <option value="blue">Blue</option>
+        <option value="mint">Mint</option>
+        <option value="orange">Peach</option>
+      </select>
+    </label>
+
+    <button class="btn btn-primary full" type="submit">Add subject ✦</button>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
