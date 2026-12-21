@@ -1,506 +1,570 @@
+const STORE = "studymate_final_v1";
 
-const STORE = "studymate_pages_v1";
-const symbols = ["✦", "▣", "⌘", "◇", "✧", "▤"];
+const $ = id => document.getElementById(id);
 
-let state = loadState();
+let state = {
+  users: [],
+  current: null,
+  subjects: [],
+  tasks: []
+};
 
-// LOAD SAVED DATA
-function loadState() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE));
+let registerMode = false;
+let toastTimer;
 
-    if (
-      saved &&
-      Array.isArray(saved.subjects) &&
-      Array.isArray(saved.tasks)
-    ) {
-      return saved;
-    }
-  } catch (e) {}
-
-  return {
-    subjects: [],
-    tasks: []
-  };
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE));
+  if (saved && typeof saved === "object") {
+    state = { ...state, ...saved };
+  }
+} catch (e) {
+  console.warn("Saved data could not be read.");
 }
 
-// SAVE DATA
-function save() {
+function persist() {
   localStorage.setItem(STORE, JSON.stringify(state));
-  render();
 }
 
-// PREVENT HTML INJECTION
-function esc(value) {
+function safe(value) {
   return String(value).replace(/[&<>"']/g, c => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
     "'": "&#39;"
-  }[c]));
+  })[c]);
 }
 
-// GET TODAY'S DATE
-function todayISO() {
+function message(text) {
+  const box = $("toast");
+  box.textContent = text;
+  box.classList.add("show");
+
+  clearTimeout(toastTimer);
+
+  toastTimer = setTimeout(() => {
+    box.classList.remove("show");
+  }, 2600);
+}
+
+function today() {
   const d = new Date();
 
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  return new Date(
+    d.getTime() - d.getTimezoneOffset() * 60000
+  ).toISOString().slice(0, 10);
 }
 
-// FORMAT DATE
 function prettyDate(value) {
-  if (!value) return "No date";
+  if (!value) return "No deadline";
 
-  return new Date(value + "T00:00:00")
-    .toLocaleDateString(undefined, {
+  return new Date(value + "T00:00:00").toLocaleDateString(
+    "en-IN",
+    {
       day: "numeric",
-      month: "short"
-    });
+      month: "short",
+      year: "numeric"
+    }
+  );
 }
 
-// GET SUBJECT NAME
-function subjectName(id) {
-  return state.subjects.find(s => s.id === id)?.name || "Unassigned";
+function activeUser() {
+  return state.users.find(
+    u => u.email === state.current
+  );
 }
 
-// SHOW MESSAGE
-function showToast(msg) {
-  const el = document.getElementById("toast");
-
-  el.textContent = msg;
-  el.classList.add("show");
-
-  setTimeout(() => {
-    el.classList.remove("show");
-  }, 2300);
+function showAuth() {
+  $("authScreen").hidden = false;
+  $("app").hidden = true;
 }
 
-// CHANGE PAGE
-function go(view) {
-  document.querySelectorAll(".view").forEach(v => {
-    v.classList.remove("active");
-  });
+function showApp() {
+  const user = activeUser();
 
-  document.getElementById(view + "View")
-    .classList.add("active");
-
-  document.querySelectorAll(".nav-item").forEach(b => {
-    b.classList.toggle("active", b.dataset.view === view);
-  });
-}
-
-// OPEN AND CLOSE FORMS
-function openModal(id) {
-  document.getElementById(id).classList.add("open");
-}
-
-function closeModal(id) {
-  document.getElementById(id).classList.remove("open");
-}
-
-// SMART STUDY RECOMMENDATION
-function recommendation() {
-
-  const pending = state.tasks.filter(t => !t.done);
-
-  if (!pending.length) {
-    return state.tasks.length
-      ? "You've completed every task. Brilliant work!"
-      : "Add a task to receive your first smart study suggestion.";
+  if (!user) {
+    state.current = null;
+    persist();
+    showAuth();
+    return;
   }
 
-  const now = todayISO();
+  $("authScreen").hidden = true;
+  $("app").hidden = false;
 
-  const ranked = pending.map(t => {
+  $("profileName").textContent = user.name;
+  $("avatar").textContent = user.name.charAt(0).toUpperCase();
 
-    const days = Math.ceil(
-      (new Date(t.due + "T00:00:00") -
-      new Date(now + "T00:00:00")) / 86400000
+  $("welcome").innerHTML =
+    `Good day, ${safe(user.name.split(" ")[0])} <span>✦</span>`;
+
+  $("dateToday").textContent =
+    new Date().toLocaleDateString("en-IN", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric"
+    });
+
+  renderAll();
+}
+
+/* LOGIN AND REGISTER */
+
+function setAuthMode() {
+  registerMode = !registerMode;
+
+  $("authHeading").textContent =
+    registerMode ? "Create your account" : "Welcome back!";
+
+  $("authSubmit").textContent =
+    registerMode ? "Register" : "Login";
+
+  $("switchText").textContent =
+    registerMode ? "Already registered?" : "New to StudyMate?";
+
+  $("switchMode").textContent =
+    registerMode ? "Login" : "Register";
+
+  $("authName").hidden = !registerMode;
+  $("nameLabel").hidden = !registerMode;
+  $("authName").required = registerMode;
+
+  $("authPassword").autocomplete =
+    registerMode ? "new-password" : "current-password";
+}
+
+$("switchMode").addEventListener("click", setAuthMode);
+
+$("authForm").addEventListener("submit", e => {
+  e.preventDefault();
+
+  const email = $("authEmail").value.trim().toLowerCase();
+  const password = $("authPassword").value;
+  const name = $("authName").value.trim();
+
+  if (registerMode) {
+    if (!name) return message("Enter your name.");
+
+    if (state.users.some(u => u.email === email)) {
+      return message("This email is already registered.");
+    }
+
+    state.users.push({ name, email, password });
+    state.current = email;
+
+    persist();
+    showApp();
+
+    message("Account created. Welcome to StudyMate!");
+
+  } else {
+    const user = state.users.find(
+      u => u.email === email && u.password === password
     );
 
-    const priority = {
-      High: 30,
-      Medium: 20,
-      Low: 10
-    }[t.priority] || 10;
+    if (!user) {
+      return message("Account not found. Register or use Explore demo.");
+    }
 
-    const urgency =
-      days < 0 ? 45 :
-      days === 0 ? 40 :
-      days === 1 ? 30 :
-      days <= 3 ? 20 : 0;
+    state.current = email;
 
-    return {
-      ...t,
-      score: priority + urgency,
-      days
+    persist();
+    showApp();
+
+    message("Login successful!");
+  }
+});
+
+$("guestLogin").addEventListener("click", () => {
+  const email = "demo@studymate.local";
+
+  let user = state.users.find(u => u.email === email);
+
+  if (!user) {
+    user = {
+      name: "Student",
+      email,
+      password: "demo"
     };
 
-  }).sort((a, b) => b.score - a.score);
+    state.users.push(user);
+  }
 
-  const best = ranked[0];
+  state.current = email;
 
-  const reason =
-    best.days < 0 ? "It is overdue" :
-    best.days === 0 ? "It is due today" :
-    best.days === 1 ? "It is due tomorrow" :
-    best.priority === "High" ? "It has high priority" :
-    "It is your highest-priority pending task";
+  persist();
+  showApp();
 
-  return `
-    <b>${esc(best.title)}</b>
-    <br>
-    <span class="muted">
-      ${esc(subjectName(best.subjectId))}
-      · ${reason}. Start with this task.
-    </span>
-  `;
+  message("Demo workspace opened.");
+});
+
+$("logout").addEventListener("click", () => {
+  state.current = null;
+
+  persist();
+  showAuth();
+});
+
+/* NAVIGATION */
+
+function openView(id) {
+  document.querySelectorAll(".view").forEach(v => {
+    v.classList.toggle("active", v.id === id);
+  });
+
+  document.querySelectorAll(".nav-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.view === id);
+  });
+
+  renderAll();
+
+  window.scrollTo({
+    top: 0,
+    behavior: "smooth"
+  });
 }
 
-// DISPLAY TASKS
-function taskHTML(t) {
+document.querySelectorAll(".nav-btn").forEach(b => {
+  b.addEventListener("click", () => {
+    openView(b.dataset.view);
+  });
+});
 
-  const subject = esc(subjectName(t.subjectId));
+document.querySelectorAll("[data-go]").forEach(b => {
+  b.addEventListener("click", () => {
+    openView(b.dataset.go);
+  });
+});
 
-  return `
-    <div class="task-row ${t.done ? "done" : ""}">
+/* SUBJECT MANAGEMENT */
 
-      <input
-        class="task-check"
-        type="checkbox"
-        data-complete="${t.id}"
-        ${t.done ? "checked" : ""}
-      >
-
-      <div class="task-info">
-        <b>${esc(t.title)}</b>
-        <small>${subject} · ${t.duration} min</small>
-      </div>
-
-      <span class="priority ${t.priority}">
-        ${t.priority}
-      </span>
-
-      <span class="task-date">
-        ${prettyDate(t.due)}
-      </span>
-
-      <button
-        class="icon-btn"
-        data-delete-task="${t.id}"
-        title="Delete task"
-      >×</button>
-
-    </div>
-  `;
+function subjectById(id) {
+  return state.subjects.find(s => s.id === id);
 }
 
-// DISPLAY SUBJECTS
-function subjectHTML(s) {
+function subjectName(id) {
+  return subjectById(id)?.name || "Unknown subject";
+}
 
-  const count = state.tasks.filter(
+function subjectCard(s) {
+  const related = state.tasks.filter(
     t => t.subjectId === s.id
-  ).length;
+  );
 
-  const index = state.subjects.indexOf(s);
+  const completed = related.filter(t => t.done).length;
 
   return `
     <article class="subject-card">
-
-      <span class="subject-symbol ${s.color}">
-        ${symbols[index % symbols.length]}
-      </span>
-
-      <div style="min-width:0;flex:1">
-        <b>${esc(s.name)}</b>
-        <small>${count} study tasks</small>
+      <div class="subject-top">
+        <span class="subject-dot dot-${s.color}"></span>
+        <h4>${safe(s.name)}</h4>
       </div>
 
-      <button
-        class="icon-btn"
-        data-delete-subject="${s.id}"
-        title="Delete subject"
-      >×</button>
+      <p>${related.length} task(s) · ${completed} completed</p>
 
+      <div class="subject-actions">
+        <button data-edit-subject="${s.id}">Edit</button>
+        <button class="delete-btn" data-delete-subject="${s.id}">
+          Delete
+        </button>
+      </div>
     </article>
   `;
 }
 
-// UPDATE DASHBOARD AND PROGRESS
-function render() {
+function renderSubjects() {
+  $("subjectList").innerHTML = state.subjects.length
+    ? state.subjects.map(subjectCard).join("")
+    : `<div class="empty">
+        No subjects yet. Select "Add Subject" to create your first subject.
+       </div>`;
 
-  const total = state.tasks.length;
+  $("dashboardSubjects").innerHTML = state.subjects.length
+    ? state.subjects.slice(0, 4).map(s => `
+        <div class="subject-card">
+          <div class="subject-top">
+            <span class="subject-dot dot-${s.color}"></span>
+            <h4>${safe(s.name)}</h4>
+          </div>
+          <p>${state.tasks.filter(t => t.subjectId === s.id).length} study task(s)</p>
+        </div>
+      `).join("")
+    : `<div class="empty">
+        Add subjects to organise your study plan.
+       </div>`;
 
-  const done = state.tasks.filter(
-    t => t.done
-  ).length;
-
-  const pending = total - done;
-
-  const pct = total
-    ? Math.round(done / total * 100)
-    : 0;
-
-  // DASHBOARD COUNTS
-  document.getElementById("statSubjects").textContent =
-    state.subjects.length;
-
-  document.getElementById("statPending").textContent =
-    pending;
-
-  document.getElementById("statCompleted").textContent =
-    done;
-
-  document.getElementById("statProgress").textContent =
-    pct + "%";
-
-  // TODAY'S TASKS
-  document.getElementById("todayTasks").innerHTML =
-    state.tasks
-      .filter(t => !t.done)
-      .sort((a, b) => a.due.localeCompare(b.due))
-      .slice(0, 5)
-      .map(taskHTML)
-      .join("") ||
-    '<div class="empty">No pending tasks. Enjoy your breathing space!</div>';
-
-  // ALL TASKS
-  document.getElementById("allTasks").innerHTML =
-    filteredTasks().map(taskHTML).join("") ||
-    '<div class="empty">No tasks match this filter.</div>';
-
-  // SUBJECT LIST
-  document.getElementById("dashboardSubjects").innerHTML =
-    state.subjects.slice(0, 6).map(subjectHTML).join("") ||
-    '<div class="empty">Add a subject to build your learning space.</div>';
-
-  document.getElementById("allSubjects").innerHTML =
-    state.subjects.map(subjectHTML).join("") ||
-    '<div class="empty">No subjects yet. Add your first subject!</div>';
-
-  // SMART SUGGESTION
-  document.getElementById("smartSuggestion").innerHTML =
-    recommendation();
-
-  // PROGRESS CIRCLE
-  document.getElementById("ringValue").textContent =
-    pct + "%";
-
-  document.getElementById("progressRing").style.background =
-    `conic-gradient(#7967e8 ${pct}%, #eeeafa ${pct}% 100%)`;
-
-  document.getElementById("progressMessage").textContent =
-    total
-      ? `${done} of ${total} tasks completed. Keep going!`
-      : "Your progress journey starts with one task.";
-
-  // PROGRESS BARS
-  document.getElementById("barCompletedText").textContent = done;
-  document.getElementById("barPendingText").textContent = pending;
-  document.getElementById("barSubjectsText").textContent = state.subjects.length;
-
-  document.getElementById("barCompleted").style.width =
-    (total ? done / total * 100 : 0) + "%";
-
-  document.getElementById("barPending").style.width =
-    (total ? pending / total * 100 : 0) + "%";
-
-  document.getElementById("barSubjects").style.width =
-    Math.min(state.subjects.length * 10, 100) + "%";
-
-  // UPDATE SUBJECT DROPDOWN
-  const select = document.getElementById("taskSubject");
-  const current = select.value;
-
-  select.innerHTML =
-    '<option value="">Choose a subject</option>' +
-    state.subjects.map(s =>
-      `<option value="${s.id}">${esc(s.name)}</option>`
-    ).join("");
-
-  if (state.subjects.some(s => s.id === current)) {
-    select.value = current;
-  }
+  $("taskSubject").innerHTML =
+    `<option value="">Choose a subject</option>` +
+    state.subjects.map(s => `
+      <option value="${s.id}">${safe(s.name)}</option>
+    `).join("");
 }
 
-// FILTER TASKS
-function filteredTasks() {
+function openSubjectEditor(subject = null) {
+  $("subjectEditor").hidden = false;
 
-  const filter = document.getElementById("taskFilter").value;
+  $("subjectEditorHeading").textContent =
+    subject ? "Edit subject" : "Add a subject";
 
-  return state.tasks
-    .filter(t =>
-      filter === "all" ||
-      (filter === "pending" && !t.done) ||
-      (filter === "completed" && t.done)
-    )
-    .sort((a, b) => a.due.localeCompare(b.due));
+  $("subjectId").value = subject?.id || "";
+  $("subjectName").value = subject?.name || "";
+  $("subjectColor").value = subject?.color || "lavender";
+
+  $("subjectName").focus();
 }
 
-// ADD SUBJECT
-function addSubject(name, color) {
+function closeSubjectEditor() {
+  $("subjectForm").reset();
+  $("subjectId").value = "";
+  $("subjectEditor").hidden = true;
+}
 
-  const exists = state.subjects.some(
-    s => s.name.toLowerCase() === name.toLowerCase()
-  );
+$("subjectForm").addEventListener("submit", e => {
+  e.preventDefault();
 
-  if (exists) {
-    showToast("That subject already exists.");
-    return false;
+  const id = $("subjectId").value;
+  const name = $("subjectName").value.trim();
+  const color = $("subjectColor").value;
+
+  if (!name) {
+    return message("Enter a subject name.");
   }
 
-  state.subjects.push({
-    id: crypto.randomUUID(),
-    name,
-    color
-  });
+  if (state.subjects.some(
+    s => s.name.toLowerCase() === name.toLowerCase() && s.id !== id
+  )) {
+    return message("That subject already exists.");
+  }
 
-  save();
-  showToast("Subject added successfully ✦");
+  if (id) {
+    const subject = subjectById(id);
 
-  return true;
-}
-
-// ADD TASK
-function addTask(data) {
-
-  state.tasks.push({
-    id: crypto.randomUUID(),
-    ...data,
-    done: false,
-    createdAt: Date.now()
-  });
-
-  save();
-  showToast("Your study task has been added ✦");
-}
-
-// DISPLAY DATE
-document.getElementById("dateToday").textContent =
-  new Date().toLocaleDateString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric"
-  });
-
-// GREETING
-document.getElementById("welcome").innerHTML =
-  `Good ${
-    new Date().getHours() < 12 ? "morning" :
-    new Date().getHours() < 18 ? "afternoon" : "evening"
-  }, learner <span>✦</span>`;
-
-// NAVIGATION
-document.querySelectorAll(".nav-item").forEach(b => {
-  b.addEventListener("click", () => go(b.dataset.view));
-});
-
-document.querySelectorAll("[data-go]").forEach(b => {
-  b.addEventListener("click", () => go(b.dataset.go));
-});
-
-// OPEN TASK FORM
-["headerAdd", "plannerAdd"].forEach(id => {
-  document.getElementById(id).addEventListener("click", () => {
-
-    if (!state.subjects.length) {
-      showToast("Add a subject first.");
-      openModal("subjectModal");
-      return;
+    if (subject) {
+      subject.name = name;
+      subject.color = color;
     }
 
-    openModal("taskModal");
-  });
-});
+    message("Subject updated.");
 
-// OPEN SUBJECT FORM
-document.getElementById("addSubjectBtn")
-  .addEventListener("click", () => openModal("subjectModal"));
-
-// FILTER AND REFRESH
-document.getElementById("taskFilter")
-  .addEventListener("change", render);
-
-document.getElementById("viewTasksBtn")
-  ?.addEventListener("click", render);
-
-// CLOSE FORMS
-document.querySelectorAll("[data-close]").forEach(b => {
-  b.addEventListener("click", () => closeModal(b.dataset.close));
-});
-
-document.querySelectorAll(".modal-backdrop").forEach(back => {
-  back.addEventListener("click", e => {
-    if (e.target === back) {
-      back.classList.remove("open");
-    }
-  });
-});
-
-// SUBJECT FORM SUBMISSION
-document.getElementById("subjectForm")
-  .addEventListener("submit", e => {
-
-    e.preventDefault();
-
-    const name =
-      document.getElementById("subjectName").value.trim();
-
-    if (name && addSubject(
+  } else {
+    state.subjects.push({
+      id: crypto.randomUUID(),
       name,
-      document.getElementById("subjectColor").value
-    )) {
-      e.target.reset();
-      closeModal("subjectModal");
-    }
-  });
-
-// TASK FORM SUBMISSION
-document.getElementById("taskForm")
-  .addEventListener("submit", e => {
-
-    e.preventDefault();
-
-    const due = document.getElementById("taskDue").value;
-
-    if (!due) {
-      showToast("Please choose a due date.");
-      return;
-    }
-
-    addTask({
-      title: document.getElementById("taskName").value.trim(),
-      subjectId: document.getElementById("taskSubject").value,
-      priority: document.getElementById("taskPriority").value,
-      due: due,
-      duration:
-        Number(document.getElementById("taskDuration").value) || 30
+      color
     });
 
-    e.target.reset();
+    message("Subject added.");
+  }
 
-    document.getElementById("taskDue").value = todayISO();
-    document.getElementById("taskDuration").value = 30;
+  persist();
+  closeSubjectEditor();
+  renderAll();
+});
 
-    closeModal("taskModal");
+/* STUDY TASK MANAGEMENT */
+
+function taskCard(t) {
+  return `
+    <article class="task-card ${t.done ? "done" : ""}">
+      <div class="task-main">
+        <div class="task-name">${safe(t.name)}</div>
+
+        <div class="task-meta">
+          ${safe(subjectName(t.subjectId))} ·
+          ${prettyDate(t.due)} · ${t.duration} min
+        </div>
+
+        <span class="priority ${t.priority}">
+          ${t.priority} Priority
+        </span>
+      </div>
+
+      <div class="task-buttons">
+        <button class="complete-btn" data-toggle-task="${t.id}">
+          ${t.done ? "Undo" : "Complete"}
+        </button>
+
+        <button class="edit-btn" data-edit-task="${t.id}">
+          Edit
+        </button>
+
+        <button class="delete-btn" data-delete-task="${t.id}">
+          Delete
+        </button>
+      </div>
+    </article>
+  `;
+}
+
+function openTaskEditor(task = null) {
+  if (!state.subjects.length) {
+    openView("subjects");
+    openSubjectEditor();
+
+    return message("Add a subject first, then create your study task.");
+  }
+
+  $("taskEditor").hidden = false;
+
+  $("taskEditorHeading").textContent =
+    task ? "Edit study task" : "Create a study task";
+
+  $("taskId").value = task?.id || "";
+  $("taskName").value = task?.name || "";
+  $("taskSubject").value = task?.subjectId || "";
+  $("taskPriority").value = task?.priority || "Medium";
+  $("taskDue").value = task?.due || today();
+  $("taskDuration").value = task?.duration || 30;
+
+  $("taskDue").min = today();
+
+  $("taskName").focus();
+
+  $("taskEditor").scrollIntoView({
+    behavior: "smooth",
+    block: "center"
   });
+}
 
-// MARK TASK AS COMPLETED
-document.body.addEventListener("change", e => {
+function closeTaskEditor() {
+  $("taskForm").reset();
+  $("taskId").value = "";
+  $("taskDuration").value = 30;
+  $("taskEditor").hidden = true;
+}
 
-  if (e.target.matches("[data-complete]")) {
+$("taskForm").addEventListener("submit", e => {
+  e.preventDefault();
 
+  const id = $("taskId").value;
+  const name = $("taskName").value.trim();
+  const subjectId = $("taskSubject").value;
+  const due = $("taskDue").value;
+  const duration = Number($("taskDuration").value);
+
+  if (
+    !name ||
+    !subjectById(subjectId) ||
+    !due ||
+    !Number.isFinite(duration) ||
+    duration < 5 ||
+    duration > 600
+  ) {
+    return message("Please complete all task details correctly.");
+  }
+
+  if (due < today()) {
+    return message("Choose today or a future deadline.");
+  }
+
+  const values = {
+    name,
+    subjectId,
+    due,
+    duration,
+    priority: $("taskPriority").value
+  };
+
+  if (id) {
+    const task = state.tasks.find(t => t.id === id);
+
+    if (task) {
+      Object.assign(task, values);
+    }
+
+    message("Task updated.");
+
+  } else {
+    state.tasks.push({
+      id: crypto.randomUUID(),
+      ...values,
+      done: false,
+      created: Date.now()
+    });
+
+    message("Task added successfully!");
+  }
+
+  persist();
+  closeTaskEditor();
+  renderAll();
+});
+
+/* EDIT, DELETE AND COMPLETE */
+
+document.addEventListener("click", e => {
+  const action = e.target.closest("[data-action]");
+
+  if (action) {
+    const type = action.dataset.action;
+
+    if (type === "new-task") openTaskEditor();
+    if (type === "new-subject") openSubjectEditor();
+    if (type === "cancel-task") closeTaskEditor();
+    if (type === "cancel-subject") closeSubjectEditor();
+  }
+
+  const editS = e.target.closest("[data-edit-subject]");
+  const delS = e.target.closest("[data-delete-subject]");
+  const editT = e.target.closest("[data-edit-task]");
+  const delT = e.target.closest("[data-delete-task]");
+  const toggle = e.target.closest("[data-toggle-task]");
+
+  if (editS) {
+    openSubjectEditor(
+      subjectById(editS.dataset.editSubject)
+    );
+  }
+
+  if (delS) {
+    const id = delS.dataset.deleteSubject;
+
+    if (state.tasks.some(t => t.subjectId === id)) {
+      return message("Delete or reassign this subject's tasks first.");
+    }
+
+    if (!confirm("Delete this subject?")) return;
+
+    state.subjects = state.subjects.filter(s => s.id !== id);
+
+    persist();
+    renderAll();
+
+    message("Subject deleted.");
+  }
+
+  if (editT) {
+    openTaskEditor(
+      state.tasks.find(t => t.id === editT.dataset.editTask)
+    );
+  }
+
+  if (delT) {
+    if (!confirm("Delete this task?")) return;
+
+    state.tasks = state.tasks.filter(
+      t => t.id !== delT.dataset.deleteTask
+    );
+
+    persist();
+    renderAll();
+
+    message("Task deleted.");
+  }
+
+  if (toggle) {
     const task = state.tasks.find(
-      t => t.id === e.target.dataset.complete
+      t => t.id === toggle.dataset.toggleTask
     );
 
     if (task) {
-      task.done = e.target.checked;
-      save();
+      task.done = !task.done;
 
-      showToast(
+      persist();
+      renderAll();
+
+      message(
         task.done
           ? "Task completed. Well done!"
           : "Task moved to pending."
@@ -509,43 +573,202 @@ document.body.addEventListener("change", e => {
   }
 });
 
-// DELETE TASK OR SUBJECT
-document.body.addEventListener("click", e => {
+$("taskFilter").addEventListener("change", renderPlanner);
 
-  const task = e.target.closest("[data-delete-task]");
+/* SMART STUDY RECOMMENDATION */
 
-  if (task) {
-    state.tasks = state.tasks.filter(
-      t => t.id !== task.dataset.deleteTask
-    );
+function recommendation() {
+  const pending = state.tasks.filter(t => !t.done);
 
-    save();
-    showToast("Task deleted.");
+  if (!pending.length) {
+    $("recommendation").textContent = state.tasks.length
+      ? "Wonderful! You have completed all your tasks. Add a new goal to keep learning."
+      : "Add your first study task and I will suggest what to study next.";
+
+    $("recommendReason").textContent =
+      "💡 StudyMate checks task priority and deadlines.";
+
+    return;
   }
 
-  const subject = e.target.closest("[data-delete-subject]");
+  const base = new Date(today() + "T00:00:00");
 
-  if (subject) {
-
-    const id = subject.dataset.deleteSubject;
-
-    if (state.tasks.some(t => t.subjectId === id)) {
-      showToast("Delete or reassign this subject's tasks first.");
-      return;
-    }
-
-    state.subjects = state.subjects.filter(
-      s => s.id !== id
+  function score(t) {
+    const days = Math.round(
+      (new Date(t.due + "T00:00:00") - base) / 86400000
     );
 
-    save();
-    showToast("Subject deleted.");
+    return (
+      (t.priority === "High" ? 30 :
+       t.priority === "Medium" ? 20 : 10)
+      +
+      (days < 0 ? 50 :
+       days === 0 ? 40 :
+       days === 1 ? 30 :
+       days <= 3 ? 20 : 0)
+    );
   }
-});
 
-// SET MINIMUM DUE DATE
-document.getElementById("taskDue").min = todayISO();
-document.getElementById("taskDue").value = todayISO();
+  pending.sort(
+    (a, b) => score(b) - score(a) ||
+      a.due.localeCompare(b.due)
+  );
 
-// INITIAL DISPLAY
-render();
+  const best = pending[0];
+
+  const days = Math.round(
+    (new Date(best.due + "T00:00:00") - base) / 86400000
+  );
+
+  $("recommendation").innerHTML = `
+    <b>${safe(best.name)}</b><br>
+    ${safe(subjectName(best.subjectId))} · ${best.duration} minutes
+  `;
+
+  $("recommendReason").textContent =
+    `💡 ${best.priority} priority · ${
+      days < 0 ? "Overdue deadline" :
+      days === 0 ? "Due today" :
+      days === 1 ? "Due tomorrow" :
+      "Deadline " + prettyDate(best.due)
+    }.`;
+}
+
+/* PLANNER AND REMINDERS */
+
+function renderPlanner() {
+  const filter = $("taskFilter").value;
+
+  let tasks = [...state.tasks].sort(
+    (a, b) => a.due.localeCompare(b.due)
+  );
+
+  if (filter === "pending") {
+    tasks = tasks.filter(t => !t.done);
+  }
+
+  if (filter === "completed") {
+    tasks = tasks.filter(t => t.done);
+  }
+
+  $("plannerTasks").innerHTML = tasks.length
+    ? tasks.map(taskCard).join("")
+    : `<div class="empty">
+        No tasks here yet. Click "Add Task" to plan your study session.
+       </div>`;
+
+  const todayTasks = [...state.tasks]
+    .filter(t => !t.done)
+    .sort((a, b) => a.due.localeCompare(b.due))
+    .slice(0, 4);
+
+  $("todayTasks").innerHTML = todayTasks.length
+    ? todayTasks.map(taskCard).join("")
+    : `<div class="empty">
+        No pending tasks. Add a task to get started!
+       </div>`;
+
+  const reminders = [...state.tasks]
+    .filter(t => !t.done)
+    .sort((a, b) => a.due.localeCompare(b.due));
+
+  $("reminderTasks").innerHTML = reminders.length
+    ? reminders.map(taskCard).join("")
+    : `<div class="empty">
+        No upcoming reminders. You are all caught up!
+       </div>`;
+}
+
+/* PROGRESS ANALYTICS */
+
+function renderProgress() {
+  const total = state.tasks.length;
+
+  const done = state.tasks.filter(t => t.done).length;
+  const pending = total - done;
+
+  const percent = total
+    ? Math.round(done / total * 100)
+    : 0;
+
+  $("totalSubjects").textContent = state.subjects.length;
+  $("totalTasks").textContent = total;
+  $("totalCompleted").textContent = done;
+  $("totalProgress").textContent = percent + "%";
+
+  $("ringPercent").textContent = percent + "%";
+
+  $("progressRing").style.background =
+    `conic-gradient(#8060d8 ${percent}%,#eeeaf5 ${percent}%)`;
+
+  $("progressMessage").textContent =
+    total === 0
+      ? "Your learning journey starts here."
+      : percent === 100
+        ? "Excellent! All tasks are completed."
+        : "Every completed task brings you closer to your goal.";
+
+  $("doneCount").textContent = done;
+  $("pendingCount").textContent = pending;
+
+  $("studyTime").textContent =
+    state.tasks
+      .filter(t => t.done)
+      .reduce((sum, t) => sum + Number(t.duration), 0)
+    + " min";
+
+  $("doneBar").style.width =
+    (total ? done / total * 100 : 0) + "%";
+
+  $("pendingBar").style.width =
+    (total ? pending / total * 100 : 0) + "%";
+
+  $("subjectProgress").innerHTML = state.subjects.length
+    ? state.subjects.map(s => {
+        const tasks = state.tasks.filter(
+          t => t.subjectId === s.id
+        );
+
+        const finished = tasks.filter(t => t.done).length;
+
+        const pct = tasks.length
+          ? Math.round(finished / tasks.length * 100)
+          : 0;
+
+        return `
+          <div>
+            <div class="progress-row-head">
+              <b>${safe(s.name)}</b>
+              <span>${pct}% (${finished}/${tasks.length})</span>
+            </div>
+
+            <div class="progress-track">
+              <span style="width:${pct}%"></span>
+            </div>
+          </div>
+        `;
+      }).join("")
+    : `<div class="empty">
+        Add subjects to see subject-wise progress.
+       </div>`;
+}
+
+/* UPDATE ALL SECTIONS */
+
+function renderAll() {
+  renderSubjects();
+  renderPlanner();
+  renderProgress();
+  recommendation();
+}
+
+/* START APPLICATION */
+
+if (
+  state.current &&
+  state.users.some(u => u.email === state.current)
+) {
+  showApp();
+} else {
+  showAuth();
+}
